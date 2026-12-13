@@ -18,7 +18,7 @@ from dotenv import find_dotenv, load_dotenv
 # ── Constants ────────────────────────────────────────────────────────────────
 
 # The brief fixes the file name: bot_api_daily_{candidate name in English}.db
-CANDIDATE_NAME = "AmonsakSukchaem"
+CANDIDATE_NAME = "Amonsak"
 DB_FILENAME = f"bot_api_daily_{CANDIDATE_NAME}.db"
 
 API_URL = "https://gateway.api.bot.or.th/Stat-ReferenceRate/v2/DAILY_REF_RATE/"

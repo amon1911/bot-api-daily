@@ -51,7 +51,7 @@ The token never expires. If it leaks, use **Rotate credentials** on the portal.
 | Variable      | Required | Default                                   | Meaning                       |
 |---------------|----------|-------------------------------------------|-------------------------------|
 | `BOT_API_KEY` | yes      |                                           | Your BOT API key              |
-| `BOT_DB_PATH` | no       | `.venv/bot_api_daily_AmonsakSukchaem.db`  | Where to write the SQLite DB  |
+| `BOT_DB_PATH` | no       | `.venv/bot_api_daily_Amonsak.db`  | Where to write the SQLite DB  |
 
 Values come from the environment; a local `.env` is loaded too. Real environment
 variables win over `.env`, so a scheduler or CI can inject the key without a file.
