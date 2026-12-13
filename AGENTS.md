@@ -47,11 +47,18 @@ importing each other.
 
 **Source:** `GET https://gateway.api.bot.or.th/Stat-ReferenceRate/v2/DAILY_REF_RATE/`
 
-- Query params `start_period`, `end_period` (YYYY-MM-DD): **UNVERIFIED**
-- Auth header name and format: **UNVERIFIED**
-- Response shape: **UNVERIFIED**; it must come from a real response saved under `tests/fixtures/`
+Verified against real responses on 2026-12-13 (saved in `tests/fixtures/`):
 
-Do not guess anything marked UNVERIFIED. Ask the human, then update this section.
+- Auth: header `Authorization: <token>`, raw token, no `Bearer`. Bad token -> **403** `{"error": ...}`.
+- Params: `start_period`, `end_period` (YYYY-MM-DD). **Max 31 days per request**, else
+  400 `{"moreInformation": [{"message": "Exceed limit period. Limit period is 31 days"}]}`.
+- Response: `result.data.data_detail` is a **list** of `{"period", "rate"}` strings, newest
+  first, business days only (weekends and holidays are absent); rates have 7 decimals.
+- A range with no business day returns one placeholder row `{"period": "", "rate": ""}`.
+- The published OpenAPI spec calls `data_detail` an object; reality is a list. Trust fixtures.
+- `x-ratelimit-*` headers are meaningless (-1/0/0). Plan limit: 200 calls per hour.
+
+Anything not listed here is unknown: do not guess. Ask the human, then update this section.
 
 **Destination:** SQLite at `.venv/bot_api_daily_<Name>.db` (override with env `BOT_DB_PATH`).
 
@@ -76,7 +83,8 @@ Do not change these without asking. Record any change in `NOTES.md`.
 
 | # | Topic | Decision | Why |
 |---|-------|----------|-----|
-| 1 | "20 days" vs "20 data points" | Keep the latest **20 data points**; query ~45 calendar days back | No data on weekends and Thai holidays |
+| 1 | "20 days" vs "20 data points" | Keep the latest **20 data points**; query 45 calendar days back | No data on weekends and Thai holidays |
+| 1b | API limit of 31 days per request | Split the 45-day window into back-to-back chunks of ≤ 31 days (2 requests) | Real data: one 31-day request gave only 19 points (2 December holidays) |
 | 2 | Re-runs | Insert only new `period`s with `ON CONFLICT(period) DO NOTHING`; a re-run changes nothing. Never `INSERT OR IGNORE`: it also silently drops rows that break CHECK / NOT NULL | Brief says "append"; the job must be idempotent without hiding bad data |
 | 3 | Revised values | Never overwrite; log a warning if a stored date's rate differs | Append-only, but revisions stay visible |
 | 4 | DB location | `.venv/` by default (brief), overridable by env | `.venv` is disposable; risk documented in `NOTES.md` |
