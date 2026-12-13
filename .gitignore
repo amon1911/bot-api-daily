@@ -1,0 +1,28 @@
+# ── Secrets: never commit ─────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Virtual env (the SQLite DB also lives here, per the brief) ──
+.venv/
+
+# ── Data outputs: the .db is sent by email, not via git ───────
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ── Python build / cache ──────────────────────────────────────
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# ── Claude Code: personal overrides stay local ────────────────
+.claude/settings.local.json
+
+# ── Take-home brief: company document, not for a public repo ──
+Take-home*.pdf
