@@ -81,6 +81,8 @@
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
   th { font-weight: 600; color: var(--ink-2); font-size: 13px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  /* Long names like .venv/bot_api_daily_AmonsakSukchaem.db may break so tables fit a phone. */
+  td code { overflow-wrap: anywhere; }
 
   .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
@@ -110,7 +112,8 @@
   footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--ink-2); }
 
   @media (max-width: 860px) {
-    .layout { grid-template-columns: 1fr; gap: 0; padding-top: 24px; }
+    /* minmax(0, 1fr), not 1fr: a plain 1fr column grows to fit the longest code line. */
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 24px 16px 64px; }
     nav.toc { position: static; margin-bottom: 32px; }
     .tiles { grid-template-columns: 1fr; }
   }
@@ -435,7 +438,12 @@ function el(name, attrs, parent) {
 function drawChart() {
   const host = document.getElementById("chart");
   const tip = document.getElementById("tooltip");
-  const W = 720, H = 300, M = { top: 16, right: 64, bottom: 34, left: 52 };
+  // Draw at the container's real width, so axis text stays 12px on a phone instead of shrinking.
+  const W = Math.max(240, Math.round(host.clientWidth));
+  const H = W < 500 ? 240 : 300;
+  const M = { top: 16, right: 64, bottom: 34, left: 52 };
+  host.replaceChildren();
+  tip.classList.remove("show");
   const iw = W - M.left - M.right, ih = H - M.top - M.bottom;
   const values = DATA.map(d => d[1]);
   const step = 0.1;
@@ -457,7 +465,8 @@ function drawChart() {
   }
   // Baseline and x ticks
   el("line", { x1: M.left, x2: W - M.right, y1: H - M.bottom, y2: H - M.bottom, stroke: "var(--axis)", "stroke-width": 1 }, svg);
-  [0, 5, 10, 15, DATA.length - 1].forEach(i => {
+  const dateTicks = W < 500 ? [0, 10, DATA.length - 1] : [0, 5, 10, 15, DATA.length - 1];
+  dateTicks.forEach(i => {
     const t = el("text", { x: x(i), y: H - M.bottom + 20, "text-anchor": "middle", class: "tick" }, svg);
     t.textContent = dateFmt.format(asDate(DATA[i][0]));
   });
@@ -575,6 +584,15 @@ function copyButtons() {
 }
 
 drawChart();
+// Redraw when the chart's width changes (rotating a phone, resizing a window).
+const chartHost = document.getElementById("chart");
+let drawnWidth = chartHost.clientWidth;
+new ResizeObserver(([entry]) => {
+  if (Math.abs(entry.contentRect.width - drawnWidth) > 1) {
+    drawnWidth = entry.contentRect.width;
+    drawChart();
+  }
+}).observe(chartHost);
 fillTable();
 goldSensitivity();
 copyButtons();
