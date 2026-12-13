@@ -1,5 +1,7 @@
 # bot-api-daily
 
+**English** · [ภาษาไทย](README.th.md)
+
 [![CI](https://github.com/amon1911/bot-api-daily/actions/workflows/ci.yml/badge.svg)](https://github.com/amon1911/bot-api-daily/actions/workflows/ci.yml)
 
 A small daily ETL job: fetch the **Bank of Thailand USD/THB reference rate**
@@ -155,6 +157,7 @@ src/bot_api_daily/
   storage.py    Load: SQLite schema, idempotent insert, run log
   models.py     DailyRate, shared by Transform and Load
   cli.py        wiring, exit codes
+  report.py     read-only summary of the stored data (bot-api-report)
 tests/          one test file per module
 ```
 
