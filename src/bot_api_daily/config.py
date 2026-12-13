@@ -63,10 +63,17 @@ def load_settings() -> Settings:
     if not api_key:
         raise ConfigError("BOT_API_KEY is not set. Copy .env.example to .env and add your key.")
 
-    db_path_override = os.getenv("BOT_DB_PATH", "").strip()
-    db_path = Path(db_path_override) if db_path_override else default_db_path()
+    return Settings(api_key=api_key, db_path=resolve_db_path())
 
-    return Settings(api_key=api_key, db_path=db_path)
+
+def resolve_db_path() -> Path:
+    """BOT_DB_PATH if set, else the default inside `.venv`.
+
+    Needs no API key, so the read-only report can find the DB too.
+    The caller loads `.env` first.
+    """
+    override = os.getenv("BOT_DB_PATH", "").strip()
+    return Path(override) if override else default_db_path()
 
 
 def default_db_path() -> Path:

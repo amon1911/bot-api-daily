@@ -98,6 +98,29 @@ FROM usd_thb_daily d JOIN ingestion_log l ON l.run_at = d.fetched_at
 ORDER BY d.period DESC;
 ```
 
+## Asking questions about the data
+
+`bot-api-report` summarizes what is stored as JSON. It opens the database read-only, so it
+can never change the data:
+
+```bash
+uv run bot-api-report               # latest rate, day and 20-day move, low/high, freshness
+uv run bot-api-report --spot 4000   # plus the effect on the Thai gold price at that spot
+```
+
+```json
+"window_change": { "from": "2026-11-12", "to": "2026-12-11", "thb": 0.238, "pct": 0.7, "baht": "weakened" },
+"gold": { "thb_change_per_0_10_fx_move": 189, "thb_change_from_window_fx_move": 450 }
+```
+
+The spot price of 4000 is a hypothetical input. Gold figures are estimates from
+`spot × USD/THB × 0.473`, before dealer premium and spread.
+
+In Claude Code, the project skill [`usd-thb-insights`](.claude/skills/usd-thb-insights/SKILL.md)
+answers plain questions, for example "did the baht weaken this month, and what does that mean
+for gold at 4,000 USD?". It runs this report, checks the data is fresh, and quotes the report's
+numbers instead of doing the arithmetic itself.
+
 ## Exit codes
 
 | Code | Meaning                                                    |

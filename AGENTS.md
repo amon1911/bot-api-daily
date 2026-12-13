@@ -19,6 +19,7 @@ pricing, valuation and reporting downstream.
 |------------------|------------------------------------------------|
 | Install / sync   | `uv sync`                                      |
 | Run the pipeline | `uv run bot-api-daily`                         |
+| Summarize data   | `uv run bot-api-report [--spot USD_PER_OZ]` (read-only JSON) |
 | Test             | `uv run pytest`                                |
 | Lint / format    | `uv run ruff check .` / `uv run ruff format .` |
 
@@ -37,6 +38,8 @@ src/bot_api_daily/
   storage.py    Load: SQLite schema, idempotent insert, run log.
   cli.py        Wires the steps together. The only place that decides exit codes
                 (0 success, 1 run failed and logged, 2 configuration problem).
+  report.py     Not part of the ETL: read-only summary of the stored data (bot-api-report),
+                for people and for the `usd-thb-insights` skill. Opens the DB read-only.
 ```
 
 One responsibility per module. `transform.py` stays pure so it is testable
@@ -96,9 +99,22 @@ Do not change these without asking. Record any change in `NOTES.md`.
 
 - Python 3.12, type hints, small functions, standard library first.
 - No new dependency without asking.
-- Use `logging`, not `print`. The CLI's final one-line summary is the only exception.
+- Use `logging`, not `print`. The only exceptions are program output on stdout: the pipeline's
+  one-line summary and the report's JSON.
 - Readable over clever: a human must be able to explain every line in an interview.
 - Comments explain *why*, not *what*.
+
+## Known pitfalls
+
+Mistakes already made in this repo, by an AI agent or by the spec. Do not repeat them.
+
+- `ZoneInfo("Asia/Bangkok")` fails on Windows without the `tzdata` package. CI runs Windows to catch it.
+- `date.fromisoformat` also accepts `20261201`. Parse API dates with `strptime("%Y-%m-%d")`.
+- `Decimal(0.1)` keeps float noise: use `Decimal(str(value))`. `Decimal("NaN")` parses: check `is_finite()`.
+- `INSERT OR IGNORE` hides CHECK / NOT NULL violations (decision 2).
+- `with sqlite3.connect(...)` commits but never closes the connection. Close it yourself.
+- An empty API answer looks like success. Treat it as a failed run.
+- Windows PowerShell 5.1 breaks `git commit -m` when the message has double quotes. Use `git commit -F <file>`.
 
 ## Guardrails
 
