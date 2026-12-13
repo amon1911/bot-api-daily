@@ -39,7 +39,7 @@ uv run bot-api-daily
 ```
 
 ผลรันจริง: ได้ 30 วันทำการ เก็บ 20 จุด (12 พ.ย.–11 ธ.ค. 2026) รันซ้ำได้ 0 แถวใหม่
-มี test 109 ข้อ ใช้ API ปลอมที่สร้างจาก response จริง จึงไม่ต้องใช้ token และ CI รันบน Ubuntu กับ Windows
+มี test 113 ข้อ ใช้ API ปลอมที่สร้างจาก response จริง จึงไม่ต้องใช้ token และ CI รันบน Ubuntu กับ Windows
 AGENTS.md เป็นต้นฉบับเดียวของกฎสำหรับ Claude Code และ Windsurf ผลงานของ AI ทุกส่วนผ่านการตรวจด้วย test
 และการทดลองจริง จนจับข้อผิดพลาดได้ เช่น `tzdata` บน Windows, `INSERT OR IGNORE` และข้อจำกัด 31 วัน
 

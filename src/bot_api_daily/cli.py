@@ -2,7 +2,8 @@
 
 Exit codes:
   0  success
-  1  the run failed; the failure is recorded in ingestion_log
+  1  the run failed; recorded in ingestion_log, unless the DB itself is unusable
+     (locked, unwritable), in which case the reason goes to stderr only
   2  configuration problem (e.g. no API key); nothing ran
 
 Logs go to stderr; the one-line result goes to stdout.
@@ -42,8 +43,14 @@ def main() -> int:
         return client.fetch_rates(settings.api_key, start, end)
 
     log.info("Database: %s", settings.db_path)
-    with storage.open_db(settings.db_path) as conn:
-        return run(conn, fetch, now=datetime.now(UTC))
+    try:
+        with storage.open_db(settings.db_path) as conn:
+            return run(conn, fetch, now=datetime.now(UTC))
+    except sqlite3.Error as e:
+        # The DB cannot even be opened (bad path, no permission, corrupt file), so there
+        # is nowhere to record this run. Say so clearly instead of crashing.
+        log.error("Cannot use database %s: %s", settings.db_path, e)
+        return 1
 
 
 def run(conn: sqlite3.Connection, fetch: Fetcher, now: datetime) -> int:
@@ -57,7 +64,9 @@ def run(conn: sqlite3.Connection, fetch: Fetcher, now: datetime) -> int:
         if not rates:
             # 45 calendar days always contain business days: an empty answer means trouble.
             raise DataError(f"API returned no rates for {start} .. {end}")
-        result = storage.save_rates(conn, rates, fetched_at=now)  # Load
+        result = storage.save_run(  # Load: the rates and this run's log row, all or nothing
+            conn, rates, run_at=now, window_start=start, window_end=end, rows_fetched=len(raw)
+        )
     except EXPECTED_ERRORS as e:
         log.error("Run failed: %s", e)
         return _record_failure(conn, now, start, end, e)
@@ -68,15 +77,6 @@ def run(conn: sqlite3.Connection, fetch: Fetcher, now: datetime) -> int:
     if len(rates) < DATA_POINTS:
         log.warning("Only %d of %d data points in this window", len(rates), DATA_POINTS)
 
-    storage.log_run(
-        conn,
-        run_at=now,
-        status="success",
-        window_start=start,
-        window_end=end,
-        rows_fetched=len(raw),
-        rows_inserted=result.inserted,
-    )
     print(
         f"OK: {len(raw)} fetched, {len(rates)} kept, {result.inserted} new rows saved "
         f"(newest: {rates[-1].period})"
@@ -87,14 +87,19 @@ def run(conn: sqlite3.Connection, fetch: Fetcher, now: datetime) -> int:
 def _record_failure(
     conn: sqlite3.Connection, now: datetime, start: date, end: date, error: Exception
 ) -> int:
-    storage.log_run(
-        conn,
-        run_at=now,
-        status="failed",
-        window_start=start,
-        window_end=end,
-        error=f"{type(error).__name__}: {error}",
-    )
+    try:
+        storage.log_run(
+            conn,
+            run_at=now,
+            status="failed",
+            window_start=start,
+            window_end=end,
+            error=f"{type(error).__name__}: {error}",
+        )
+    except sqlite3.Error as log_error:
+        # Typically the same problem that failed the run (e.g. the DB is locked by another
+        # program). stderr is the only place left to report it.
+        log.error("Could not record the failed run in ingestion_log: %s", log_error)
     return 1
 
 

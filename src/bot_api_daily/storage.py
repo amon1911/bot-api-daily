@@ -73,20 +73,60 @@ def save_rates(
     if not rates:
         return LoadResult(inserted=0, revised=[])
 
-    revised = _find_revisions(conn, rates)
+    revised = _warn_about_revisions(conn, rates)
+    with conn:  # commit on success, roll back on any error
+        inserted = _insert_rates(conn, rates, fetched_at)
+    return LoadResult(inserted=inserted, revised=revised)
+
+
+def save_run(
+    conn: sqlite3.Connection,
+    rates: Sequence[DailyRate],
+    *,
+    run_at: datetime,
+    window_start: date,
+    window_end: date,
+    rows_fetched: int,
+) -> LoadResult:
+    """Append the rates AND record the successful run, in one transaction.
+
+    Either both land or neither does, so there are never saved rows without
+    the run that saved them (the run_at = fetched_at link stays complete).
+    """
+    revised = _warn_about_revisions(conn, rates)
+    with conn:
+        inserted = _insert_rates(conn, rates, run_at)
+        _insert_log(
+            conn,
+            run_at=run_at,
+            status="success",
+            window_start=window_start,
+            window_end=window_end,
+            rows_fetched=rows_fetched,
+            rows_inserted=inserted,
+            error=None,
+        )
+    return LoadResult(inserted=inserted, revised=revised)
+
+
+def _warn_about_revisions(conn: sqlite3.Connection, rates: Sequence[DailyRate]) -> list[date]:
+    revised = _find_revisions(conn, rates) if rates else []
     for period in revised:
         log.warning("BOT rate for %s differs from the stored value; keeping the stored one", period)
+    return revised
 
+
+def _insert_rates(
+    conn: sqlite3.Connection, rates: Sequence[DailyRate], fetched_at: datetime
+) -> int:
+    """Insert inside the caller's transaction; return how many rows were new."""
     # Dates go in as ISO strings ourselves: Python 3.12 deprecated sqlite3's built-in
     # date adapters, and ISO text sorts in date order.
     rows = [
         (r.period.isoformat(), float(r.thb_per_usd), fetched_at.isoformat(timespec="seconds"))
         for r in rates
     ]
-    with conn:  # commit on success, roll back on any error
-        cursor = conn.executemany(INSERT_RATE, rows)
-
-    return LoadResult(inserted=cursor.rowcount, revised=revised)
+    return conn.executemany(INSERT_RATE, rows).rowcount if rows else 0
 
 
 def _find_revisions(conn: sqlite3.Connection, rates: Sequence[DailyRate]) -> list[date]:
@@ -123,19 +163,43 @@ def log_run(
     transaction has been rolled back.
     """
     with conn:
-        conn.execute(
-            """
+        _insert_log(
+            conn,
+            run_at=run_at,
+            status=status,
+            window_start=window_start,
+            window_end=window_end,
+            rows_fetched=rows_fetched,
+            rows_inserted=rows_inserted,
+            error=error,
+        )
+
+
+def _insert_log(
+    conn: sqlite3.Connection,
+    *,
+    run_at: datetime,
+    status: str,
+    window_start: date | None,
+    window_end: date | None,
+    rows_fetched: int | None,
+    rows_inserted: int | None,
+    error: str | None,
+) -> None:
+    """Insert one run-log row inside the caller's transaction."""
+    conn.execute(
+        """
             INSERT INTO ingestion_log
                 (run_at, window_start, window_end, rows_fetched, rows_inserted, status, error)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (
-                run_at.isoformat(timespec="seconds"),
-                window_start.isoformat() if window_start else None,
-                window_end.isoformat() if window_end else None,
-                rows_fetched,
-                rows_inserted,
-                status,
-                error,
-            ),
-        )
+        (
+            run_at.isoformat(timespec="seconds"),
+            window_start.isoformat() if window_start else None,
+            window_end.isoformat() if window_end else None,
+            rows_fetched,
+            rows_inserted,
+            status,
+            error,
+        ),
+    )

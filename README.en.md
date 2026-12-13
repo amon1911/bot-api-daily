@@ -128,7 +128,7 @@ numbers instead of doing the arithmetic itself.
 | Code | Meaning                                                    |
 |------|------------------------------------------------------------|
 | 0    | Success                                                    |
-| 1    | The run failed (API, data or DB); recorded in `ingestion_log` |
+| 1    | The run failed (API, data or DB); recorded in `ingestion_log`, unless the DB itself is unusable (e.g. locked), then the reason goes to stderr only |
 | 2    | Configuration problem, e.g. no API key; nothing ran        |
 
 Logs go to stderr, the one-line result to stdout.

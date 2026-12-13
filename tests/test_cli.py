@@ -1,5 +1,6 @@
 """Tests for bot_api_daily.cli: wiring, exit codes and the run log. No network."""
 
+import sqlite3
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -136,3 +137,61 @@ def test_main_runs_end_to_end(monkeypatch, tmp_path):
     assert cli.main() == 0
     with open_db(db_path) as conn:
         assert saved_rate_count(conn) == 20
+
+
+# ── Database problems ────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def locked_db(tmp_path):
+    """A DB whose write lock is held by another program, like DB Browser with an unsaved edit."""
+    db_path = tmp_path / "locked.db"
+    with open_db(db_path):
+        pass
+    other_program = sqlite3.connect(db_path)
+    other_program.execute("BEGIN IMMEDIATE")  # take the write lock and keep it
+    yield db_path
+    other_program.rollback()
+    other_program.close()
+
+
+def test_locked_db_fails_cleanly_instead_of_crashing(locked_db, caplog):
+    conn = sqlite3.connect(locked_db, timeout=0.1)  # short wait so the test stays fast
+    try:
+        assert cli.run(conn, healthy_api, now=NOW) == 1  # returns, does not raise
+    finally:
+        conn.close()
+    assert "database is locked" in caplog.text
+    assert "Could not record the failed run" in caplog.text
+
+
+def test_locked_db_saves_nothing(locked_db, tmp_path):
+    conn = sqlite3.connect(locked_db, timeout=0.1)
+    try:
+        cli.run(conn, healthy_api, now=NOW)
+    finally:
+        conn.close()
+    with open_db(locked_db) as check:  # the lock is still held, but reading works
+        assert saved_rate_count(check) == 0
+
+
+def test_rates_are_never_saved_without_their_run_log(conn):
+    # Make only the success log row fail, after the rates were inserted in the same transaction.
+    conn.executescript(
+        """
+        CREATE TRIGGER refuse_success_log BEFORE INSERT ON ingestion_log
+        WHEN NEW.status = 'success'
+        BEGIN SELECT RAISE(ABORT, 'log write failed'); END;
+        """
+    )
+    assert cli.run(conn, healthy_api, now=NOW) == 1
+    assert saved_rate_count(conn) == 0  # rolled back together with the log row
+    assert run_log(conn) == [("failed", None, "IntegrityError: log write failed")]
+
+
+def test_main_exits_1_when_the_db_cannot_be_opened(monkeypatch, tmp_path, caplog):
+    monkeypatch.setenv("BOT_API_KEY", "test-key")
+    monkeypatch.setenv("BOT_DB_PATH", str(tmp_path))  # a folder, not a file
+    monkeypatch.setattr(client, "fetch_rates", lambda key, start, end: healthy_api(start, end))
+    assert cli.main() == 1
+    assert "Cannot use database" in caplog.text
