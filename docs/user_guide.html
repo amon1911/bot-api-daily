@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คู่มือการใช้งาน bot-api-daily · อัตราแลกเปลี่ยน USD/THB รายวัน</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --hairline: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --series-1: #257de0;
+    --code-bg: #f3f3f3;
+    --note-bg: #fff8e6;
+    --note-edge: #f2a600;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --hairline: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --series-1: #338ced;
+      --code-bg: #222222;
+      --note-bg: #2a2416;
+      --note-edge: #d28e05;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.75 system-ui, -apple-system, "Segoe UI", "Leelawadee UI", "Noto Sans Thai", Tahoma, sans-serif;
+  }
+  a { color: var(--series-1); }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
+  code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; max-width: 1120px; margin: 0 auto; padding: 40px 24px 80px; }
+  nav.toc { position: sticky; top: 24px; align-self: start; font-size: 14px; }
+  nav.toc p { margin: 0 0 8px; color: var(--ink-2); }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; }
+  nav.toc li { margin: 2px 0; }
+  nav.toc a { color: var(--ink-2); text-decoration: none; display: block; padding: 2px 0; }
+  nav.toc a:hover { color: var(--ink); }
+  main { max-width: 780px; }
+
+  header { margin-bottom: 40px; }
+  header h1 { font-size: 30px; line-height: 1.3; margin: 0 0 8px; font-weight: 650; }
+  header .lede { font-size: 18px; color: var(--ink-2); margin: 0 0 12px; }
+  header .meta { font-size: 13px; color: var(--ink-2); }
+
+  section { padding-top: 8px; margin-bottom: 48px; }
+  h2 { font-size: 22px; line-height: 1.35; margin: 0 0 16px; font-weight: 650; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+  h3 { font-size: 17px; margin: 28px 0 8px; font-weight: 650; }
+  p, ul, ol { margin: 0 0 14px; }
+  li { margin: 4px 0; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 16px 0; }
+  .note { background: var(--note-bg); border-left: 3px solid var(--note-edge); padding: 12px 16px; border-radius: 0 6px 6px 0; margin: 16px 0; }
+  .note strong { font-weight: 650; }
+
+  pre { position: relative; background: var(--code-bg); border-radius: 6px; padding: 12px 16px; overflow-x: auto; margin: 8px 0 16px; line-height: 1.55; }
+  pre code { background: none; padding: 0; font-size: 14px; }
+  .copy { position: absolute; top: 6px; right: 6px; font: 12px system-ui, sans-serif; color: var(--ink-2); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  .copy:hover { color: var(--ink); }
+
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+  th { font-weight: 600; color: var(--ink-2); font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .tile .label { font-size: 13px; color: var(--ink-2); }
+  .tile .value { font-size: 26px; font-weight: 600; line-height: 1.3; }
+  .tile .sub { font-size: 13px; color: var(--ink-2); }
+
+  .chart-card { position: relative; }
+  .chart-title { font-weight: 600; margin: 0; }
+  .chart-sub { color: var(--ink-2); font-size: 14px; margin: 0 0 8px; }
+  #chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  #chart svg:focus { outline: 2px solid var(--series-1); outline-offset: 4px; border-radius: 4px; }
+  .tick { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .end-label { fill: var(--ink); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,0.12); min-width: 150px; opacity: 0; transition: opacity 0.1s; }
+  .tooltip.show { opacity: 1; }
+  .tooltip .v { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+  .tooltip .key { display: inline-block; width: 12px; height: 2px; background: var(--series-1); border-radius: 1px; }
+  .tooltip .d, .tooltip .c { color: var(--ink-2); }
+  details { margin: 12px 0; }
+  summary { cursor: pointer; color: var(--ink-2); font-size: 14px; }
+
+  .calc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .calc input { width: 110px; font: inherit; padding: 4px 8px; border: 1px solid var(--axis); border-radius: 6px; background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .calc output { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--ink-2); }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; gap: 0; padding-top: 24px; }
+    nav.toc { position: static; margin-bottom: 32px; }
+    .tiles { grid-template-columns: 1fr; }
+  }
+  @media print {
+    nav.toc, .copy, details > summary { display: none; }
+    .layout { display: block; }
+    details { display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="สารบัญ">
+  <p>สารบัญ</p>
+  <ol>
+    <li><a href="#overview">1. ภาพรวม</a></li>
+    <li><a href="#data">2. ข้อมูลจากการรันจริง</a></li>
+    <li><a href="#install">3. ติดตั้ง</a></li>
+    <li><a href="#token">4. ขอ API token</a></li>
+    <li><a href="#config">5. ตั้งค่า</a></li>
+    <li><a href="#run">6. รันและอ่านผลลัพธ์</a></li>
+    <li><a href="#database">7. ดูข้อมูลในฐานข้อมูล</a></li>
+    <li><a href="#schedule">8. ตั้งให้รันทุกวัน</a></li>
+    <li><a href="#troubleshoot">9. แก้ปัญหาเบื้องต้น</a></li>
+    <li><a href="#security">10. ความปลอดภัยของ token</a></li>
+    <li><a href="#faq">11. คำถามที่พบบ่อย</a></li>
+  </ol>
+</nav>
+
+<main>
+<header>
+  <h1>คู่มือการใช้งาน bot-api-daily</h1>
+  <p class="lede">ดึงอัตราแลกเปลี่ยน USD/THB รายวันจาก API ของธนาคารแห่งประเทศไทย แล้วเก็บ 20 วันทำการล่าสุดลงฐานข้อมูล SQLite ในเครื่องโดยอัตโนมัติ</p>
+  <p class="meta">สำหรับ: ทีมที่ต้องใช้ค่าเงิน (trading, finance, รายงาน) และผู้ดูแลระบบ · ตัวเลขตัวอย่างในหน้านี้มาจากการรันจริงเมื่อ 13 ธ.ค. 2026</p>
+</header>
+
+<!-- 1 -->
+<section id="overview">
+  <h2>1. ภาพรวม</h2>
+  <p>โปรแกรมนี้ทำงานสามขั้นทุกครั้งที่รัน:</p>
+  <ol>
+    <li><strong>ดึงข้อมูล</strong> อัตราแลกเปลี่ยนถัวเฉลี่ยถ่วงน้ำหนักระหว่างธนาคาร (บาทต่อ 1 ดอลลาร์สหรัฐ) ย้อนหลัง 45 วันจาก API ของ ธปท.</li>
+    <li><strong>ตรวจสอบ</strong> ว่าตัวเลขสมเหตุสมผล แล้วเลือก 20 วันทำการล่าสุด</li>
+    <li><strong>บันทึก</strong> ลงไฟล์ SQLite เฉพาะวันที่ยังไม่เคยมี พร้อมบันทึกประวัติการรันทุกครั้ง</li>
+  </ol>
+
+  <h3>ทำไมข้อมูลนี้สำคัญกับธุรกิจทองคำ</h3>
+  <p>ราคาทองในไทยขึ้นกับตัวแปรหลักสองตัว คือราคาทองโลก (spot, ดอลลาร์ต่อออนซ์) และค่าเงินบาทเทียบดอลลาร์:</p>
+  <div class="card">
+    <p style="margin:0"><strong>ราคาทอง 96.5% บาทละ ≈ spot (USD/oz) × USD/THB × 0.473</strong></p>
+    <p class="chart-sub" style="margin:4px 0 0">0.473 = ทอง 1 บาท (15.244 กรัม) × ความบริสุทธิ์ 96.5% ÷ 31.1035 กรัมต่อออนซ์ · ยังไม่รวมค่าพรีเมียมและส่วนต่างราคาซื้อขาย</p>
+  </div>
+  <p>แปลว่า <strong>เมื่อบาทอ่อนค่า ราคาทองในไทยขึ้นได้แม้ราคาทองโลกไม่ขยับ</strong> ลองใส่ราคา spot เพื่อดูว่าค่าเงินขยับเท่าไรจะกระทบราคาทองแค่ไหน:</p>
+  <div class="card calc">
+    <label for="spot">ราคา spot (USD/oz)</label>
+    <input id="spot" type="number" min="1" step="10" value="4000" inputmode="decimal">
+    <span>→ USD/THB ขยับ 0.10 บาท ราคาทองบาทละขยับประมาณ <output id="sens" for="spot">189</output> บาท</span>
+  </div>
+  <p class="chart-sub">ค่า 4,000 เป็นตัวเลขสมมติเพื่อการคำนวณ ไม่ใช่ราคาตลาด</p>
+
+  <h3>ข้อควรรู้เกี่ยวกับตัวเลข</h3>
+  <ul>
+    <li>เป็น <strong>อัตราอ้างอิง</strong> ไม่ใช่เรทที่ธนาคารพาณิชย์ซื้อขายกับลูกค้า จึงเหมาะกับการตีมูลค่า วิเคราะห์ และทำรายงาน ไม่ใช่ต้นทุนการแลกเงินจริง</li>
+    <li>มีเฉพาะ <strong>วันทำการ</strong> ไม่มีข้อมูลวันเสาร์ อาทิตย์ และวันหยุดธนาคาร</li>
+    <li>วันที่ทั้งหมดเป็นวันที่ตามเวลากรุงเทพฯ ไม่ว่าเครื่องที่รันจะตั้ง timezone ไว้อย่างไร</li>
+  </ul>
+</section>
+
+<!-- 2 -->
+<section id="data">
+  <h2>2. ข้อมูลจากการรันจริง</h2>
+  <p>ผลจากการรันจริงเมื่อ 13 ธ.ค. 2026: 20 วันทำการตั้งแต่ 12 พ.ย. ถึง 11 ธ.ค. 2026</p>
+
+  <div class="tiles">
+    <div class="tile">
+      <div class="label">ล่าสุด (11 ธ.ค.)</div>
+      <div class="value">34.014</div>
+      <div class="sub">บาทต่อ 1 ดอลลาร์</div>
+    </div>
+    <div class="tile">
+      <div class="label">เปลี่ยนแปลงใน 20 วันทำการ</div>
+      <div class="value">+0.238</div>
+      <div class="sub">+0.70% จาก 12 พ.ย. · บาทอ่อนค่าลง</div>
+    </div>
+    <div class="tile">
+      <div class="label">ช่วงต่ำสุด – สูงสุด</div>
+      <div class="value">33.776 – 34.025</div>
+      <div class="sub">12 พ.ย. / 25 พ.ย. · เฉลี่ย 33.929</div>
+    </div>
+  </div>
+
+  <div class="card chart-card">
+    <p class="chart-title">USD/THB 20 วันทำการล่าสุด</p>
+    <p class="chart-sub">บาทต่อ 1 ดอลลาร์สหรัฐ · แกนนอนเรียงตามวันทำการ · ชี้หรือกดปุ่มลูกศรบนกราฟเพื่อดูค่าแต่ละวัน</p>
+    <div id="chart"></div>
+    <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+    <details>
+      <summary>ดูเป็นตาราง</summary>
+      <table>
+        <thead><tr><th>วันที่</th><th class="num">บาท/ดอลลาร์</th><th class="num">เทียบวันทำการก่อนหน้า</th></tr></thead>
+        <tbody id="rate-table"></tbody>
+      </table>
+    </details>
+  </div>
+  <p class="chart-sub">วันที่ 7 ธ.ค. (วันหยุดชดเชยวันพ่อ) และ 10 ธ.ค. (วันรัฐธรรมนูญ) ไม่มีข้อมูล เพราะเป็นวันหยุดธนาคาร</p>
+</section>
+
+<!-- 3 -->
+<section id="install">
+  <h2>3. ติดตั้ง</h2>
+  <p>ต้องมีสองอย่าง: <strong>uv</strong> (ตัวจัดการ Python ที่จะติดตั้ง Python 3.12 ให้เองถ้ายังไม่มี) และ <strong>โฟลเดอร์ project</strong></p>
+
+  <h3>ขั้นที่ 1: ติดตั้ง uv (ทำครั้งเดียวต่อเครื่อง)</h3>
+  <p>Windows (PowerShell):</p>
+  <pre><code>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code></pre>
+  <p>macOS / Linux:</p>
+  <pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh</code></pre>
+  <p>ปิดแล้วเปิดหน้าต่าง terminal ใหม่ จากนั้นตรวจด้วย <code>uv --version</code></p>
+
+  <h3>ขั้นที่ 2: ดาวน์โหลด project และติดตั้ง</h3>
+  <pre><code>git clone https://github.com/amon1911/bot-api-daily.git
+cd bot-api-daily
+uv sync</code></pre>
+  <p><code>uv sync</code> สร้างโฟลเดอร์ <code>.venv</code> และติดตั้งทุกอย่างตามเวอร์ชันที่ล็อกไว้ใน <code>uv.lock</code> ทุกเครื่องจึงได้ environment เหมือนกัน</p>
+</section>
+
+<!-- 4 -->
+<section id="token">
+  <h2>4. ขอ API token จาก ธปท.</h2>
+  <ol>
+    <li>เข้า <a href="https://portal.api.bot.or.th">portal.api.bot.or.th</a> กด <strong>Log in</strong> แล้วเลือก <strong>Sign up Now</strong> ยืนยันอีเมลและกรอกข้อมูลให้ครบ</li>
+    <li>ไปที่ <strong>Catalogues</strong> แล้วเลือก <strong>Exchange Rates</strong> → <strong>More info</strong></li>
+    <li>ในแท็บ <strong>Overview</strong> กด <strong>Access with this plan</strong> ที่แผน Exchange Rates Plan</li>
+    <li>กดรูป<strong>ตะกร้า</strong>มุมขวาบน เลือก <strong>Create a new app</strong> ใส่ชื่อและคำอธิบาย ช่อง Redirect URLs เว้นว่างได้ แล้วกด <strong>Submit Request</strong></li>
+    <li>เมื่อได้รับอนุมัติ ไปที่ <strong>Profile → My apps</strong> เลือก app แล้วกด copy ที่ช่อง <strong>Token</strong></li>
+  </ol>
+  <div class="note"><strong>ใช้ช่อง Token ไม่ใช่ Token Hash</strong> ถ้าคัดลอกผิดช่องจะได้ข้อความ <code>HTTP 403</code></div>
+</section>
+
+<!-- 5 -->
+<section id="config">
+  <h2>5. ตั้งค่า</h2>
+  <p>สร้างไฟล์ <code>.env</code> จากไฟล์ตัวอย่าง แล้วเปิดด้วย Notepad:</p>
+  <pre><code>Copy-Item .env.example .env
+notepad .env</code></pre>
+  <p>ใส่ token ต่อท้ายเครื่องหมาย <code>=</code> โดยไม่ต้องมีเครื่องหมายคำพูดหรือเว้นวรรค แล้วบันทึก:</p>
+  <pre><code>BOT_API_KEY=วาง-token-ตรงนี้</code></pre>
+
+  <table>
+    <thead><tr><th>ตัวแปร</th><th>จำเป็น</th><th>ความหมาย</th></tr></thead>
+    <tbody>
+      <tr><td><code>BOT_API_KEY</code></td><td>ใช่</td><td>token จากข้อ 4</td></tr>
+      <tr><td><code>BOT_DB_PATH</code></td><td>ไม่</td><td>ตำแหน่งไฟล์ฐานข้อมูล ค่าเริ่มต้นคือ <code>.venv/bot_api_daily_AmonsakSukchaem.db</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><strong>ข้อควรระวัง:</strong> ค่าเริ่มต้นเก็บฐานข้อมูลไว้ในโฟลเดอร์ <code>.venv</code> ตามที่โจทย์กำหนด ถ้าลบหรือสร้าง <code>.venv</code> ใหม่ ข้อมูลจะหายไปด้วย สำหรับใช้งานจริงให้ตั้ง <code>BOT_DB_PATH</code> ไปที่โฟลเดอร์อื่นและสำรองไฟล์เป็นประจำ</div>
+</section>
+
+<!-- 6 -->
+<section id="run">
+  <h2>6. รันและอ่านผลลัพธ์</h2>
+  <p>รันจากในโฟลเดอร์ project:</p>
+  <pre><code>uv run bot-api-daily</code></pre>
+  <p>ถ้าสำเร็จ บรรทัดสุดท้ายจะเป็นแบบนี้:</p>
+  <pre><code>OK: 30 fetched, 20 kept, 20 new rows saved (newest: 2026-12-11)</code></pre>
+  <table>
+    <thead><tr><th>คำ</th><th>ความหมาย</th></tr></thead>
+    <tbody>
+      <tr><td>30 fetched</td><td>ได้ข้อมูลจาก API 30 วันทำการในช่วง 45 วันย้อนหลัง</td></tr>
+      <tr><td>20 kept</td><td>เลือก 20 วันทำการล่าสุด</td></tr>
+      <tr><td>20 new rows saved</td><td>เป็นวันใหม่ที่ยังไม่เคยบันทึก ถ้ารันซ้ำจะเป็น 0 ซึ่งถูกต้อง</td></tr>
+      <tr><td>newest</td><td>วันล่าสุดที่มีข้อมูล</td></tr>
+    </tbody>
+  </table>
+
+  <h3>รหัสผลลัพธ์ (exit code)</h3>
+  <p>สำหรับตั้งเงื่อนไขใน scheduler หรือระบบอื่น ดูได้ด้วย <code>echo $LASTEXITCODE</code> ใน PowerShell</p>
+  <table>
+    <thead><tr><th>รหัส</th><th>ความหมาย</th><th>บันทึกในประวัติการรันไหม</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>สำเร็จ</td><td>บันทึกว่า success</td></tr>
+      <tr><td>1</td><td>รอบนี้ล้มเหลว เช่น API ล่ม หรือข้อมูลผิดปกติ ไม่มีข้อมูลรอบนี้ถูกบันทึกเลย</td><td>บันทึกว่า failed พร้อมสาเหตุ</td></tr>
+      <tr><td>2</td><td>ตั้งค่าไม่ครบ เช่น ไม่มี token จึงยังไม่ได้เริ่มทำงาน</td><td>ไม่บันทึก</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 7 -->
+<section id="database">
+  <h2>7. ดูข้อมูลในฐานข้อมูล</h2>
+  <p>เปิดไฟล์ <code>.db</code> ด้วยโปรแกรมอ่าน SQLite ทั่วไป เช่น <a href="https://sqlitebrowser.org/">DB Browser for SQLite</a> (ฟรี) มีสองตาราง:</p>
+  <table>
+    <thead><tr><th>ตาราง</th><th>เก็บอะไร</th></tr></thead>
+    <tbody>
+      <tr><td><code>usd_thb_daily</code></td><td>วันละหนึ่งแถว: <code>period</code> (วันที่), <code>thb_per_usd</code> (บาทต่อ 1 ดอลลาร์), <code>fetched_at</code> (เวลาที่ดึง, UTC)</td></tr>
+      <tr><td><code>ingestion_log</code></td><td>ประวัติการรันทุกครั้ง: เวลา, ช่วงวันที่ที่ขอ, จำนวนแถว, สถานะ, สาเหตุที่ล้ม</td></tr>
+    </tbody>
+  </table>
+  <p>ตัวอย่างคำสั่ง SQL:</p>
+  <pre><code>-- 20 วันทำการล่าสุด ใหม่สุดอยู่บน
+SELECT period, thb_per_usd FROM usd_thb_daily ORDER BY period DESC LIMIT 20;
+
+-- การรัน 5 ครั้งล่าสุด
+SELECT run_at, status, rows_inserted, error FROM ingestion_log ORDER BY run_id DESC LIMIT 5;</code></pre>
+</section>
+
+<!-- 8 -->
+<section id="schedule">
+  <h2>8. ตั้งให้รันทุกวัน</h2>
+  <p>เวลาที่ตั้งไม่จำเป็นต้องแม่นยำ ถ้ารันก่อนที่ ธปท. ประกาศข้อมูลของวันนั้น รอบถัดไปจะเติมข้อมูลที่ขาดให้เอง เพราะทุกรอบตรวจย้อนหลัง 45 วัน</p>
+
+  <h3>Windows: Task Scheduler</h3>
+  <ol>
+    <li>หาตำแหน่งของ uv ด้วย <code>(Get-Command uv).Source</code> แล้วจดไว้</li>
+    <li>เปิด <strong>Task Scheduler</strong> เลือก <strong>Create Basic Task</strong> ตั้งชื่อ เช่น <code>bot-api-daily</code></li>
+    <li>Trigger: <strong>Daily</strong> เลือกเวลาที่ต้องการ</li>
+    <li>Action: <strong>Start a program</strong>
+      <ul>
+        <li>Program/script: ตำแหน่งของ uv จากข้อ 1</li>
+        <li>Add arguments: <code>run bot-api-daily</code></li>
+        <li><strong>Start in: ตำแหน่งโฟลเดอร์ project</strong> (ห้ามเว้นว่าง เพราะโปรแกรมหาไฟล์ <code>.env</code> จากโฟลเดอร์นี้)</li>
+      </ul>
+    </li>
+  </ol>
+
+  <h3>macOS / Linux: cron</h3>
+  <pre><code>0 8 * * * cd /path/to/bot-api-daily &amp;&amp; /path/to/uv run bot-api-daily &gt;&gt; run.log 2&gt;&amp;1</code></pre>
+</section>
+
+<!-- 9 -->
+<section id="troubleshoot">
+  <h2>9. แก้ปัญหาเบื้องต้น</h2>
+  <table>
+    <thead><tr><th>ข้อความที่เห็น</th><th>สาเหตุ</th><th>วิธีแก้</th></tr></thead>
+    <tbody>
+      <tr><td><code>BOT_API_KEY is not set</code></td><td>ยังไม่มีไฟล์ <code>.env</code> หรือ token ว่าง หรือรันจากโฟลเดอร์อื่น</td><td>ทำตามข้อ 5 และรันจากโฟลเดอร์ project</td></tr>
+      <tr><td><code>HTTP 403: Access to this API has been disallowed</code></td><td>token ผิด, ยังไม่ได้รับอนุมัติ หรือคัดลอก Token Hash มาแทน</td><td>คัดลอกช่อง Token ใหม่จาก Profile → My apps</td></tr>
+      <tr><td><code>failed after 3 attempts</code></td><td>เครือข่ายหรือระบบของ ธปท. มีปัญหาชั่วคราว</td><td>รอแล้วรันใหม่ ข้อมูลที่ขาดจะถูกเติมให้เอง</td></tr>
+      <tr><td><code>outside the believable range</code> หรือ <code>DataError</code></td><td>ข้อมูลจาก API ผิดปกติ</td><td>รอบนั้นไม่บันทึกอะไรเลย ให้ตรวจสอบตัวเลขกับเว็บไซต์ ธปท.</td></tr>
+      <tr><td><code>Only N of 20 data points</code></td><td>ช่วงที่ขอมีข้อมูลน้อยกว่า 20 วัน ซึ่งไม่ควรเกิดในการใช้งานปกติ</td><td>ข้อมูลที่ได้ยังถูกบันทึก ให้ตรวจสอบ log</td></tr>
+      <tr><td><code>differs from the stored value</code></td><td>ธปท. แก้ไขตัวเลขของวันที่เคยบันทึกไปแล้ว</td><td>ระบบเก็บค่าเดิมไว้ ไม่เขียนทับ ให้ตรวจสอบและตัดสินใจว่าจะใช้ค่าไหน</td></tr>
+      <tr><td><code>Not running inside a virtual environment</code></td><td>รันด้วย Python โดยตรง ไม่ได้ผ่าน uv</td><td>ใช้ <code>uv run bot-api-daily</code> หรือตั้ง <code>BOT_DB_PATH</code></td></tr>
+      <tr><td>ข้อมูลเก่าหายไป</td><td>โฟลเดอร์ <code>.venv</code> ถูกลบหรือสร้างใหม่</td><td>ตั้ง <code>BOT_DB_PATH</code> ไว้นอก <code>.venv</code> แล้วรันใหม่ ระบบจะดึง 20 วันล่าสุดกลับมาให้</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 10 -->
+<section id="security">
+  <h2>10. ความปลอดภัยของ token</h2>
+  <ul>
+    <li><strong>token ไม่มีวันหมดอายุ</strong> ถ้าหลุดออกไป คนอื่นจะใช้ได้ตลอด</li>
+    <li>เก็บไว้ในไฟล์ <code>.env</code> เท่านั้น ไฟล์นี้ถูกตั้งไม่ให้ขึ้น git อยู่แล้ว ห้ามส่งทางแชทหรืออีเมล</li>
+    <li>แก้ไขไฟล์ <code>.env</code> ด้วย Notepad หรือโปรแกรมที่ไม่มี AI อ่านไฟล์</li>
+    <li><strong>ถ้าสงสัยว่าหลุด:</strong> ไปที่ Profile → My apps แล้วกด <strong>Rotate credentials</strong> token เดิมจะใช้ไม่ได้ทันที จากนั้นใส่ token ใหม่ใน <code>.env</code></li>
+  </ul>
+</section>
+
+<!-- 11 -->
+<section id="faq">
+  <h2>11. คำถามที่พบบ่อย</h2>
+  <details open>
+    <summary>ทำไมไม่มีข้อมูลวันเสาร์ อาทิตย์ และวันหยุด</summary>
+    <p>ธปท. คำนวณอัตรานี้จากการซื้อขายระหว่างธนาคาร ซึ่งมีเฉพาะวันทำการ คำว่า "20 วัน" ในระบบนี้จึงหมายถึง <strong>20 วันทำการ</strong> ซึ่งกินเวลาประมาณหนึ่งเดือนตามปฏิทิน</p>
+  </details>
+  <details>
+    <summary>ทำไมดึงย้อนหลัง 45 วัน แต่เก็บแค่ 20</summary>
+    <p>ช่วงที่มีวันหยุดติดกันหลายวัน เช่น ธันวาคมหรือสงกรานต์ ช่วง 31 วันอาจมีวันทำการไม่ถึง 20 วัน จากการรันจริงในเดือนธันวาคม 2026 ช่วง 31 วันได้เพียง 19 วัน การดึง 45 วันทำให้ได้ครบ 20 เสมอ</p>
+  </details>
+  <details>
+    <summary>ทำไมแต่ละรอบเรียก API สองครั้ง</summary>
+    <p>API ของ ธปท. รับช่วงวันที่ได้ไม่เกิน 31 วันต่อครั้ง ช่วง 45 วันจึงถูกแบ่งเป็นสองช่วงที่ต่อกันพอดี ยังห่างจากโควตา 200 ครั้งต่อชั่วโมงมาก</p>
+  </details>
+  <details>
+    <summary>รันซ้ำแล้วได้ "0 new rows saved" ผิดปกติไหม</summary>
+    <p>ไม่ผิดปกติ ระบบบันทึกแต่ละวันเพียงครั้งเดียว รันซ้ำกี่ครั้งข้อมูลก็ไม่ซ้ำ แต่ประวัติการรันทุกครั้งยังถูกบันทึกใน <code>ingestion_log</code></p>
+  </details>
+  <details>
+    <summary>ทำไมยังไม่มีข้อมูลของวันนี้</summary>
+    <p>ข้อมูลของแต่ละวันจะมีหลังจาก ธปท. ประกาศ ถ้ารันก่อนหน้านั้นจะได้ข้อมูลถึงวันทำการก่อนหน้า รอบถัดไปจะเติมให้เอง</p>
+  </details>
+  <details>
+    <summary>ทำไมระบบไม่บันทึกอะไรเลยเมื่อมีข้อมูลผิดแค่วันเดียว</summary>
+    <p>เพื่อไม่ให้ข้อมูลที่ผิดหรือไม่ครบเข้าไปในฐานข้อมูล ถ้าวันใดผิดปกติ ทั้งรอบจะถูกยกเลิกและบันทึกสาเหตุไว้ เมื่อข้อมูลกลับมาปกติ รอบถัดไปจะเติมให้ครบ</p>
+  </details>
+</section>
+
+<footer>
+  แหล่งข้อมูล: <a href="https://portal.api.bot.or.th/portal/catalogue-products/exchange-rates-1">BOT API Portal · Exchange Rates</a> ·
+  เอกสารสำหรับนักพัฒนา: <a href="https://github.com/amon1911/bot-api-daily#readme">README</a>,
+  <a href="https://github.com/amon1911/bot-api-daily/blob/main/NOTES.md">NOTES</a>,
+  <a href="https://github.com/amon1911/bot-api-daily/blob/main/AGENTS.md">AGENTS</a>
+</footer>
+</main>
+</div>
+
+<script>
+// Snapshot of the real run on 2026-12-13 (Bangkok): [date, THB per 1 USD].
+const DATA = [
+  ["2026-11-12", 33.776], ["2026-11-13", 33.859], ["2026-11-16", 33.864], ["2026-11-17", 33.831],
+  ["2026-11-18", 33.887], ["2026-11-19", 33.982], ["2026-11-20", 33.953], ["2026-11-23", 33.993],
+  ["2026-11-24", 33.944], ["2026-11-25", 34.025], ["2026-11-26", 34.014], ["2026-11-27", 33.975],
+  ["2026-11-30", 33.858], ["2026-12-01", 33.880], ["2026-12-02", 33.991], ["2026-12-03", 33.973],
+  ["2026-12-04", 33.994], ["2026-12-08", 33.900], ["2026-12-09", 33.871], ["2026-12-11", 34.014]
+];
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const dateFmt = new Intl.DateTimeFormat("th-TH-u-ca-gregory", { day: "numeric", month: "short" });
+const longFmt = new Intl.DateTimeFormat("th-TH-u-ca-gregory", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const asDate = iso => new Date(iso + "T00:00:00");
+const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(3);
+
+function el(name, attrs, parent) {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function drawChart() {
+  const host = document.getElementById("chart");
+  const tip = document.getElementById("tooltip");
+  const W = 720, H = 300, M = { top: 16, right: 64, bottom: 34, left: 52 };
+  const iw = W - M.left - M.right, ih = H - M.top - M.bottom;
+  const values = DATA.map(d => d[1]);
+  const step = 0.1;
+  const y0 = Math.floor(Math.min(...values) / step) * step;
+  const y1 = Math.ceil(Math.max(...values) / step) * step;
+  const x = i => M.left + (i * iw) / (DATA.length - 1);
+  const y = v => M.top + ((y1 - v) / (y1 - y0)) * ih;
+
+  const svg = el("svg", {
+    viewBox: `0 0 ${W} ${H}`, tabindex: "0", role: "img",
+    "aria-label": `USD/THB 20 วันทำการ จาก ${DATA[0][1]} เป็น ${DATA[DATA.length - 1][1]} บาท สูงสุด 34.025 ต่ำสุด 33.776 ใช้ปุ่มลูกศรเพื่อดูค่าแต่ละวัน`
+  });
+
+  // Gridlines and y ticks
+  for (let v = y0; v <= y1 + 1e-9; v += step) {
+    el("line", { x1: M.left, x2: W - M.right, y1: y(v), y2: y(v), stroke: "var(--hairline)", "stroke-width": 1 }, svg);
+    const t = el("text", { x: M.left - 8, y: y(v) + 4, "text-anchor": "end", class: "tick" }, svg);
+    t.textContent = v.toFixed(2);
+  }
+  // Baseline and x ticks
+  el("line", { x1: M.left, x2: W - M.right, y1: H - M.bottom, y2: H - M.bottom, stroke: "var(--axis)", "stroke-width": 1 }, svg);
+  [0, 5, 10, 15, DATA.length - 1].forEach(i => {
+    const t = el("text", { x: x(i), y: H - M.bottom + 20, "text-anchor": "middle", class: "tick" }, svg);
+    t.textContent = dateFmt.format(asDate(DATA[i][0]));
+  });
+
+  // The line
+  const d = DATA.map(([, v], i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  el("path", { d, fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+
+  // End dot and the one direct label
+  const last = DATA.length - 1;
+  el("circle", { cx: x(last), cy: y(DATA[last][1]), r: 4, fill: "var(--series-1)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+  const endLabel = el("text", { x: x(last) + 10, y: y(DATA[last][1]) + 4, class: "end-label" }, svg);
+  endLabel.textContent = DATA[last][1].toFixed(3);
+
+  // Hover layer: crosshair snaps to the nearest business day
+  const cross = el("line", { y1: M.top, y2: H - M.bottom, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" }, svg);
+  const focusDot = el("circle", { r: 4, fill: "var(--series-1)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }, svg);
+  const hit = el("rect", { x: M.left - 10, y: M.top, width: iw + 20, height: ih, fill: "transparent" }, svg);
+  host.appendChild(svg);
+
+  let current = null;
+  function show(i) {
+    current = i;
+    const [iso, v] = DATA[i];
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i));
+    cross.setAttribute("visibility", "visible");
+    focusDot.setAttribute("cx", x(i)); focusDot.setAttribute("cy", y(v));
+    focusDot.setAttribute("visibility", "visible");
+
+    tip.replaceChildren();
+    const value = document.createElement("div"); value.className = "v";
+    const key = document.createElement("span"); key.className = "key";
+    value.append(key, document.createTextNode(`${v.toFixed(3)} บาท`));
+    const date = document.createElement("div"); date.className = "d";
+    date.textContent = longFmt.format(asDate(iso));
+    const change = document.createElement("div"); change.className = "c";
+    change.textContent = i ? `${signed(v - DATA[i - 1][1])} จากวันทำการก่อนหน้า` : "วันแรกของช่วง";
+    tip.append(value, date, change);
+
+    // The svg sits at the top-left of #chart, so place the tooltip relative to #chart.
+    const scale = svg.getBoundingClientRect().width / W;
+    const left = host.offsetLeft + x(i) * scale;
+    const top = host.offsetTop + y(v) * scale;
+    const tipW = tip.offsetWidth;
+    const maxLeft = host.offsetLeft + host.offsetWidth - tipW;
+    tip.style.left = Math.max(host.offsetLeft, Math.min(left + 12, maxLeft)) + "px";
+    tip.style.top = Math.max(0, top - tip.offsetHeight - 12) + "px";
+    tip.classList.add("show");
+  }
+  function hide() {
+    current = null;
+    cross.setAttribute("visibility", "hidden");
+    focusDot.setAttribute("visibility", "hidden");
+    tip.classList.remove("show");
+  }
+
+  hit.addEventListener("pointermove", e => {
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const local = p.matrixTransform(svg.getScreenCTM().inverse());
+    const i = Math.round(((local.x - M.left) / iw) * (DATA.length - 1));
+    show(Math.max(0, Math.min(DATA.length - 1, i)));
+  });
+  hit.addEventListener("pointerleave", hide);
+  svg.addEventListener("focus", () => show(current ?? DATA.length - 1));
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const next = (current ?? DATA.length - 1) + (e.key === "ArrowRight" ? 1 : -1);
+      show(Math.max(0, Math.min(DATA.length - 1, next)));
+    } else if (e.key === "Escape") {
+      hide();
+    }
+  });
+}
+
+function fillTable() {
+  const body = document.getElementById("rate-table");
+  DATA.slice().reverse().forEach(([iso, v]) => {
+    const i = DATA.findIndex(r => r[0] === iso);
+    const tr = document.createElement("tr");
+    const cells = [longFmt.format(asDate(iso)), v.toFixed(3), i ? signed(v - DATA[i - 1][1]) : "–"];
+    cells.forEach((text, c) => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (c > 0) td.className = "num";
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+}
+
+function goldSensitivity() {
+  const input = document.getElementById("spot");
+  const out = document.getElementById("sens");
+  const update = () => {
+    const spot = Number(input.value);
+    out.textContent = spot > 0 ? Math.round(spot * 0.473 * 0.1).toLocaleString("th-TH") : "–";
+  };
+  input.addEventListener("input", update);
+  update();
+}
+
+function copyButtons() {
+  document.querySelectorAll("pre").forEach(pre => {
+    const button = document.createElement("button");
+    button.className = "copy"; button.type = "button"; button.textContent = "คัดลอก";
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(pre.querySelector("code").textContent);
+      button.textContent = "คัดลอกแล้ว";
+      setTimeout(() => (button.textContent = "คัดลอก"), 1500);
+    });
+    pre.appendChild(button);
+  });
+}
+
+drawChart();
+fillTable();
+goldSensitivity();
+copyButtons();
+</script>
+</body>
+</html>
