@@ -30,10 +30,13 @@ Use `uv` for everything. Never `pip install`. Add dependencies with `uv add`.
 src/bot_api_daily/
   config.py     settings from env vars, file paths. No network, no disk writes.
   models.py     DailyRate: the data shape passed from Transform to Load.
-  client.py     Extract: HTTP call to the BOT API (timeout, retry). Returns raw JSON.
-  transform.py  Transform: parse, validate, keep the latest N points. Pure functions, no I/O.
+  client.py     Extract: HTTP call to the BOT API (timeout, retry). Returns raw (period, rate)
+                pairs. The only module that knows the API's URL, auth and JSON shape.
+  transform.py  Transform: validate values, keep the latest N points. Knows nothing about
+                the API. Pure functions, no I/O (not even the clock).
   storage.py    Load: SQLite schema, idempotent insert, run log.
-  cli.py        Wires the steps together. The only place that decides exit codes.
+  cli.py        Wires the steps together. The only place that decides exit codes
+                (0 success, 1 run failed and logged, 2 configuration problem).
 ```
 
 One responsibility per module. `transform.py` stays pure so it is testable

@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from bot-api-daily!")
+"""Daily ETL: Bank of Thailand USD/THB reference rate -> SQLite. Entry point: cli.main."""

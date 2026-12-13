@@ -1,10 +1,8 @@
 """Transform step: turn raw API values into validated DailyRate rows.
 
 Pure functions only: no network, no disk, no clock. Every input is passed in,
-so each rule can be tested on its own.
-
-Not here yet: reading (period, rate) pairs out of the API's JSON. That waits for a
-real response saved under tests/fixtures/ (see AGENTS.md, "UNVERIFIED").
+so each rule can be tested on its own. This module knows nothing about the API's
+JSON; client.py hands it plain (period, rate) pairs.
 """
 
 from collections import Counter
