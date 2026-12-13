@@ -59,20 +59,43 @@ variables win over `.env`, so a scheduler or CI can inject the key without a fil
 
 ## What gets stored
 
-```sql
-usd_thb_daily  (period TEXT PRIMARY KEY,   -- 'YYYY-MM-DD', Bangkok business day
-                thb_per_usd REAL,          -- THB per 1 USD
-                fetched_at TEXT)           -- UTC, when it was fetched
-
-ingestion_log  (run_id, run_at, window_start, window_end,
-                rows_fetched, rows_inserted, status, error)
+```mermaid
+erDiagram
+  ingestion_log ||..o{ usd_thb_daily : "inserted by (run_at = fetched_at)"
+  ingestion_log {
+    INTEGER run_id PK "AUTOINCREMENT"
+    TEXT run_at "NOT NULL, UTC"
+    TEXT window_start "Bangkok date"
+    TEXT window_end "Bangkok date"
+    INTEGER rows_fetched
+    INTEGER rows_inserted
+    TEXT status "success | failed"
+    TEXT error "null on success"
+  }
+  usd_thb_daily {
+    TEXT period PK "YYYY-MM-DD, Bangkok business day"
+    REAL thb_per_usd "NOT NULL, > 0, THB per 1 USD"
+    TEXT fetched_at "NOT NULL, UTC"
+  }
 ```
+
+- `usd_thb_daily` holds one row per business day. `period` is the primary key, so a date can never
+  be stored twice.
+- `ingestion_log` holds one row per run, successful or failed.
+- The dotted line is a **logical** link, not a foreign key. A run stamps the same UTC timestamp on
+  `fetched_at` and `run_at`, so you can see which run inserted which rows. One run inserts zero or
+  more rows (zero on a re-run or a failed run). Each row was inserted by exactly one run.
 
 Open the file with any SQLite tool (e.g. DB Browser for SQLite or the `sqlite3` CLI):
 
 ```sql
 SELECT period, thb_per_usd FROM usd_thb_daily ORDER BY period DESC LIMIT 20;
 SELECT run_at, status, rows_inserted, error FROM ingestion_log ORDER BY run_id DESC LIMIT 5;
+
+-- Which run inserted each row
+SELECT d.period, d.thb_per_usd, l.run_id
+FROM usd_thb_daily d JOIN ingestion_log l ON l.run_at = d.fetched_at
+ORDER BY d.period DESC;
 ```
 
 ## Exit codes
