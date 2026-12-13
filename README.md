@@ -1,65 +1,65 @@
 # bot-api-daily
 
-**English** · [ภาษาไทย](README.th.md)
+**ภาษาไทย** · [English](README.en.md)
 
 [![CI](https://github.com/amon1911/bot-api-daily/actions/workflows/ci.yml/badge.svg)](https://github.com/amon1911/bot-api-daily/actions/workflows/ci.yml)
 
-A small daily ETL job: fetch the **Bank of Thailand USD/THB reference rate**
-(weighted-average interbank rate, THB per 1 USD) and append the latest
-**20 data points** to a local SQLite database.
+งาน ETL ขนาดเล็กที่รันวันละครั้ง: ดึง**อัตราอ้างอิง USD/THB ของธนาคารแห่งประเทศไทย**
+(อัตราถัวเฉลี่ยถ่วงน้ำหนักระหว่างธนาคาร หน่วยเป็นบาทต่อ 1 ดอลลาร์) แล้วเพิ่ม
+**20 จุดข้อมูลล่าสุด**ต่อท้ายลงฐานข้อมูล SQLite ในเครื่อง
 
 ```
 BOT API ──Extract──► (period, rate) pairs ──Transform──► 20 validated rows ──Load──► SQLite
 ```
 
-- **Idempotent:** run it as often as you like; a date is never stored twice.
-- **Self-healing:** every run re-checks the last 45 calendar days, so missed days are filled in.
-  The API accepts at most 31 days per request, so this takes two requests.
-- **Safe with bad data:** an unbelievable or broken value fails the whole run; nothing partial is saved.
-- **Auditable:** every run, successful or failed, is recorded in `ingestion_log`.
+- **รันซ้ำได้ปลอดภัย (idempotent):** รันกี่ครั้งก็ได้ วันเดียวกันจะไม่ถูกบันทึกซ้ำ
+- **เติมวันที่ขาดได้เอง:** ทุกรอบตรวจย้อนหลัง 45 วันตามปฏิทิน วันที่เคยพลาดจะถูกเติมให้
+  API รับช่วงวันที่ได้ไม่เกิน 31 วันต่อครั้ง จึงเรียก 2 ครั้งต่อรอบ
+- **ปลอดภัยเมื่อข้อมูลเสีย:** ถ้ามีค่าที่ผิดปกติหรือเสียหาย ทั้งรอบจะล้ม ไม่มีการบันทึกข้อมูลแค่บางส่วน
+- **ตรวจสอบย้อนหลังได้:** ทุกรอบที่รัน ทั้งสำเร็จและล้มเหลว ถูกบันทึกใน `ingestion_log`
 
-## Quick start
+## เริ่มต้นใช้งาน
 
-Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 for you if needed.
+ต้องมี [uv](https://docs.astral.sh/uv/) ถ้าเครื่องยังไม่มี Python 3.12 uv จะติดตั้งให้เอง
 
 ```bash
-uv sync                      # 1. install
-cp .env.example .env         # 2. then put your API key in .env  (PowerShell: Copy-Item .env.example .env)
-uv run bot-api-daily         # 3. run
+uv sync                      # 1. ติดตั้ง
+cp .env.example .env         # 2. แล้วใส่ API key ใน .env  (PowerShell: Copy-Item .env.example .env)
+uv run bot-api-daily         # 3. รัน
 ```
 
-Real output (first run, then a re-run that correctly adds nothing):
+ผลลัพธ์จริง (รอบแรก แล้วรันซ้ำซึ่งถูกต้องที่ไม่เพิ่มอะไร):
 
 ```
 OK: 30 fetched, 20 kept, 20 new rows saved (newest: 2026-12-11)
 OK: 30 fetched, 20 kept, 0 new rows saved (newest: 2026-12-11)
 ```
 
-### Getting an API key
+### ขอ API key
 
-1. Sign up at <https://portal.api.bot.or.th>.
-2. Subscribe to the **Exchange Rates** product ("Access with this plan"), then create an app
-   from the cart and submit the request.
-3. Once approved, copy the **Token** (not the Token Hash) from Profile → My apps.
-4. Put it in `.env` as `BOT_API_KEY=...`. `.env` is git-ignored: never commit it.
+1. สมัครที่ <https://portal.api.bot.or.th>
+2. สมัครใช้ผลิตภัณฑ์ **Exchange Rates** (กด "Access with this plan") แล้วสร้าง app
+   จากตะกร้าและส่งคำขอ
+3. เมื่อได้รับอนุมัติ ไปที่ Profile → My apps แล้วคัดลอกช่อง **Token** (ไม่ใช่ Token Hash)
+4. ใส่ใน `.env` เป็น `BOT_API_KEY=...` ไฟล์ `.env` ถูก git ignore ไว้แล้ว ห้าม commit
 
-The token never expires. If it leaks, use **Rotate credentials** on the portal.
-`HTTP 403: Access to this API has been disallowed` means the token is wrong or not approved yet.
+token ไม่มีวันหมดอายุ ถ้าหลุดให้กด **Rotate credentials** ที่ portal
+ถ้าเห็น `HTTP 403: Access to this API has been disallowed` แปลว่า token ผิดหรือยังไม่ได้รับอนุมัติ
 
-## Configuration
+## การตั้งค่า
 
-| Variable      | Required | Default                                   | Meaning                       |
-|---------------|----------|-------------------------------------------|-------------------------------|
-| `BOT_API_KEY` | yes      |                                           | Your BOT API key              |
-| `BOT_DB_PATH` | no       | `.venv/bot_api_daily_AmonsakSukchaem.db`  | Where to write the SQLite DB  |
+| ตัวแปร         | จำเป็น | ค่าเริ่มต้น                                  | ความหมาย                  |
+|---------------|--------|-------------------------------------------|---------------------------|
+| `BOT_API_KEY` | ใช่     |                                           | API key ของ ธปท.          |
+| `BOT_DB_PATH` | ไม่     | `.venv/bot_api_daily_AmonsakSukchaem.db`  | ตำแหน่งไฟล์ฐานข้อมูล SQLite |
 
-Values come from the environment; a local `.env` is loaded too. Real environment
-variables win over `.env`, so a scheduler or CI can inject the key without a file.
+ค่าทั้งหมดอ่านจาก environment และโหลดจากไฟล์ `.env` ในเครื่องด้วย ถ้ามีทั้งสองที่
+environment จริงจะชนะ `.env` ทำให้ scheduler หรือ CI ส่ง key เข้ามาได้โดยไม่ต้องมีไฟล์
 
-> **Heads-up:** by default the DB lives in `.venv/`, as the assignment requires.
-> Deleting or recreating `.venv` deletes the data. Set `BOT_DB_PATH` to keep it elsewhere.
+> **ข้อควรระวัง:** ค่าเริ่มต้นเก็บฐานข้อมูลไว้ใน `.venv/` ตามที่โจทย์กำหนด
+> ถ้าลบหรือสร้าง `.venv` ใหม่ ข้อมูลจะหายไปด้วย ตั้ง `BOT_DB_PATH` เพื่อเก็บไว้ที่อื่น
 
-## What gets stored
+## ข้อมูลที่บันทึก
 
 ```mermaid
 erDiagram
@@ -81,33 +81,32 @@ erDiagram
   }
 ```
 
-- `usd_thb_daily` holds one row per business day. `period` is the primary key, so a date can never
-  be stored twice.
-- `ingestion_log` holds one row per run, successful or failed.
-- The dotted line is a **logical** link, not a foreign key. A run stamps the same UTC timestamp on
-  `fetched_at` and `run_at`, so you can see which run inserted which rows. One run inserts zero or
-  more rows (zero on a re-run or a failed run). Each row was inserted by exactly one run.
+- `usd_thb_daily` เก็บวันทำการละหนึ่งแถว `period` เป็น primary key วันเดียวกันจึงถูกบันทึกซ้ำไม่ได้
+- `ingestion_log` เก็บรอบการรันละหนึ่งแถว ทั้งรอบที่สำเร็จและรอบที่ล้ม
+- เส้นประคือความสัมพันธ์**เชิงตรรกะ** ไม่ใช่ foreign key แต่ละรอบประทับเวลา UTC เดียวกันลงใน
+  `fetched_at` และ `run_at` จึงรู้ได้ว่ารอบไหนบันทึกแถวไหน หนึ่งรอบบันทึกได้ศูนย์แถวหรือมากกว่า
+  (ศูนย์เมื่อรันซ้ำหรือรอบนั้นล้ม) และแต่ละแถวมาจากรอบเดียวเท่านั้น
 
-Open the file with any SQLite tool (e.g. DB Browser for SQLite or the `sqlite3` CLI):
+เปิดไฟล์ด้วยโปรแกรม SQLite ทั่วไป (เช่น DB Browser for SQLite หรือ `sqlite3` CLI):
 
 ```sql
 SELECT period, thb_per_usd FROM usd_thb_daily ORDER BY period DESC LIMIT 20;
 SELECT run_at, status, rows_inserted, error FROM ingestion_log ORDER BY run_id DESC LIMIT 5;
 
--- Which run inserted each row
+-- แต่ละแถวถูกบันทึกโดยรอบไหน
 SELECT d.period, d.thb_per_usd, l.run_id
 FROM usd_thb_daily d JOIN ingestion_log l ON l.run_at = d.fetched_at
 ORDER BY d.period DESC;
 ```
 
-## Asking questions about the data
+## ถามคำถามจากข้อมูล
 
-`bot-api-report` summarizes what is stored as JSON. It opens the database read-only, so it
-can never change the data:
+`bot-api-report` สรุปข้อมูลที่บันทึกไว้เป็น JSON โดยเปิดฐานข้อมูลแบบอ่านอย่างเดียว
+จึงเปลี่ยนแปลงข้อมูลไม่ได้เลย:
 
 ```bash
-uv run bot-api-report               # latest rate, day and 20-day move, low/high, freshness
-uv run bot-api-report --spot 4000   # plus the effect on the Thai gold price at that spot
+uv run bot-api-report               # ค่าล่าสุด, การเปลี่ยนแปลงรายวันและ 20 วัน, ต่ำสุด/สูงสุด, ความสดของข้อมูล
+uv run bot-api-report --spot 4000   # เพิ่มผลต่อราคาทองไทยที่ราคา spot นี้
 ```
 
 ```json
@@ -115,57 +114,55 @@ uv run bot-api-report --spot 4000   # plus the effect on the Thai gold price at 
 "gold": { "thb_change_per_0_10_fx_move": 189, "thb_change_from_window_fx_move": 450 }
 ```
 
-The spot price of 4000 is a hypothetical input. Gold figures are estimates from
-`spot × USD/THB × 0.473`, before dealer premium and spread.
+ราคา spot 4000 เป็นค่าสมมติ ตัวเลขราคาทองเป็นการประมาณจาก `spot × USD/THB × 0.473`
+ยังไม่รวมค่าพรีเมียมและส่วนต่างราคาซื้อขาย
 
-In Claude Code, the project skill [`usd-thb-insights`](.claude/skills/usd-thb-insights/SKILL.md)
-answers plain questions, for example "did the baht weaken this month, and what does that mean
-for gold at 4,000 USD?". It runs this report, checks the data is fresh, and quotes the report's
-numbers instead of doing the arithmetic itself.
+ใน Claude Code มี project skill [`usd-thb-insights`](.claude/skills/usd-thb-insights/SKILL.md)
+ที่ตอบคำถามภาษาธรรมดาได้ เช่น "เดือนนี้บาทอ่อนไหม และถ้าทองอยู่ที่ 4,000 ดอลลาร์จะกระทบราคาทองแค่ไหน"
+skill นี้รัน report ตรวจว่าข้อมูลยังสด แล้วยกตัวเลขจาก report มาตอบ ไม่คำนวณเลขเอง
 
-## Exit codes
+## Exit code
 
-| Code | Meaning                                                    |
-|------|------------------------------------------------------------|
-| 0    | Success                                                    |
-| 1    | The run failed (API, data or DB); recorded in `ingestion_log` |
-| 2    | Configuration problem, e.g. no API key; nothing ran        |
+| รหัส | ความหมาย                                                       |
+|------|----------------------------------------------------------------|
+| 0    | สำเร็จ                                                          |
+| 1    | รอบนี้ล้ม (API, ข้อมูล หรือฐานข้อมูล) และบันทึกไว้ใน `ingestion_log` |
+| 2    | ตั้งค่าไม่ถูกต้อง เช่น ไม่มี API key จึงไม่ได้เริ่มทำงาน              |
 
-Logs go to stderr, the one-line result to stdout.
+log ออกทาง stderr ส่วนบรรทัดสรุปผลออกทาง stdout
 
-## Running it every day
+## ตั้งให้รันทุกวัน
 
-Schedule `uv run bot-api-daily` once a day (cron, Windows Task Scheduler) from the
-project folder. The exact time is not critical: if today's rate is not published
-yet, the next run picks it up.
+ตั้งให้ `uv run bot-api-daily` รันวันละครั้ง (cron หรือ Windows Task Scheduler) จากโฟลเดอร์
+project เวลาที่ตั้งไม่ต้องแม่นยำ ถ้าอัตราของวันนี้ยังไม่ประกาศ รอบถัดไปจะดึงมาให้เอง
 
-## Development
+## สำหรับนักพัฒนา
 
 ```bash
-uv run pytest            # tests (no network, no API key needed)
+uv run pytest            # test (ไม่ใช้เครือข่าย ไม่ต้องมี API key)
 uv run ruff check .      # lint
-uv run ruff format .     # format
+uv run ruff format .     # จัดรูปแบบโค้ด
 ```
 
-CI runs lint, format check and tests on Ubuntu and Windows for every push and pull request.
+CI รัน lint, ตรวจรูปแบบโค้ด และ test บน Ubuntu และ Windows ทุกครั้งที่ push และเปิด pull request
 
 ```
 src/bot_api_daily/
-  config.py     settings and data decisions (20 points, 45-day window, 20-50 range)
-  client.py     Extract: the only module that knows the BOT API
-  transform.py  Transform: validation and latest-20 selection (pure functions)
-  storage.py    Load: SQLite schema, idempotent insert, run log
-  models.py     DailyRate, shared by Transform and Load
-  cli.py        wiring, exit codes
-  report.py     read-only summary of the stored data (bot-api-report)
-tests/          one test file per module
+  config.py     ค่าตั้งต้นและข้อตัดสินใจเรื่องข้อมูล (20 จุด, ย้อนหลัง 45 วัน, ช่วง 20-50)
+  client.py     Extract: ไฟล์เดียวที่รู้จัก BOT API
+  transform.py  Transform: ตรวจความถูกต้องและเลือก 20 จุดล่าสุด (pure functions)
+  storage.py    Load: schema ของ SQLite, insert ที่รันซ้ำได้, บันทึกการรัน
+  models.py     DailyRate ที่ Transform และ Load ใช้ร่วมกัน
+  cli.py        ต่อทุกขั้นเข้าด้วยกัน, exit code
+  report.py     สรุปข้อมูลที่บันทึกไว้แบบอ่านอย่างเดียว (bot-api-report)
+tests/          test หนึ่งไฟล์ต่อหนึ่งโมดูล
 ```
 
-## More
+## อ่านเพิ่มเติม
 
-- [`NOTES.md`](NOTES.md): what the assignment is for, the ambiguous points and how they were decided
-- [User guide (Thai), online](https://amon1911.github.io/bot-api-daily/user_guide.html), source in
+- [`NOTES.md`](NOTES.md): โจทย์นี้มีไว้ทำอะไร จุดที่ไม่ชัด และเหตุผลของการตัดสินใจ
+- [คู่มือการใช้งานออนไลน์](https://amon1911.github.io/bot-api-daily/user_guide.html) ไฟล์ต้นฉบับอยู่ที่
   [`docs/user_guide.html`](docs/user_guide.html)
-- [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md): instructions for AI coding agents working on this repo
+- [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md): คำสั่งสำหรับ AI coding agent ที่ทำงานใน repo นี้
 
-Data source: [Bank of Thailand API Portal](https://portal.api.bot.or.th).
+แหล่งข้อมูล: [BOT API Portal ของธนาคารแห่งประเทศไทย](https://portal.api.bot.or.th)
