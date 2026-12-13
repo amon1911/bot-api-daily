@@ -161,7 +161,8 @@ tests/          one test file per module
 ## More
 
 - [`NOTES.md`](NOTES.md): what the assignment is for, the ambiguous points and how they were decided
-- [`docs/user_guide.html`](docs/user_guide.html): user guide
+- [User guide (Thai), online](https://amon1911.github.io/bot-api-daily/user_guide.html), source in
+  [`docs/user_guide.html`](docs/user_guide.html)
 - [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md): instructions for AI coding agents working on this repo
 
 Data source: [Bank of Thailand API Portal](https://portal.api.bot.or.th).
