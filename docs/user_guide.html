@@ -575,8 +575,13 @@ function copyButtons() {
     const button = document.createElement("button");
     button.className = "copy"; button.type = "button"; button.textContent = "คัดลอก";
     button.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(pre.querySelector("code").textContent);
-      button.textContent = "คัดลอกแล้ว";
+      try {
+        await navigator.clipboard.writeText(pre.querySelector("code").textContent);
+        button.textContent = "คัดลอกแล้ว";
+      } catch {
+        // No clipboard access (plain http, or permission denied): say so instead of failing silently.
+        button.textContent = "คัดลอกไม่ได้ ให้เลือกข้อความเอง";
+      }
       setTimeout(() => (button.textContent = "คัดลอก"), 1500);
     });
     pre.appendChild(button);

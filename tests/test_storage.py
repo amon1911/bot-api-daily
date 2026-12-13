@@ -128,3 +128,16 @@ def test_successful_and_failed_runs_are_both_logged(conn):
 def test_unknown_run_status_is_rejected(conn):
     with pytest.raises(sqlite3.IntegrityError):
         log_run(conn, run_at=FETCHED_AT, status="ok")
+
+
+def test_runs_in_the_same_second_stay_distinguishable(conn):
+    # The run/row link is run_at = fetched_at, so timestamps keep microseconds.
+    first = datetime(2026, 12, 13, 11, 0, 0, 100, tzinfo=UTC)
+    second = datetime(2026, 12, 13, 11, 0, 0, 200, tzinfo=UTC)
+    save_rates(conn, [rate(1, "33.5")], fetched_at=first)
+    log_run(conn, run_at=first, status="success")
+    log_run(conn, run_at=second, status="success")
+    linked = conn.execute(
+        "SELECT count(*) FROM usd_thb_daily d JOIN ingestion_log l ON l.run_at = d.fetched_at"
+    ).fetchone()[0]
+    assert linked == 1  # the row belongs to the first run only

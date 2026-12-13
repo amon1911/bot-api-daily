@@ -195,3 +195,29 @@ def test_unexpected_shape_is_an_api_error():
             date(2026, 12, 8),
             handler=lambda r: httpx.Response(200, json=payload),
         )
+
+
+def test_quota_exhausted_429_is_not_retried():
+    sleeps = []
+    with pytest.raises(ApiError, match="429.*quota"):
+        fetch(
+            date(2026, 12, 8),
+            date(2026, 12, 9),
+            handler=lambda r: httpx.Response(429, json={"error": "Too many requests"}),
+            sleeps=sleeps,
+        )
+    assert sleeps == []  # retrying seconds later cannot help with an hourly quota
+
+
+def test_corrupt_body_is_retried_like_a_network_error():
+    def handler(request):
+        raise httpx.DecodingError("bad gzip", request=request)
+
+    with pytest.raises(ApiError, match="failed after 3 attempts.*DecodingError"):
+        fetch(date(2026, 12, 8), date(2026, 12, 9), handler=handler, sleeps=[])
+
+
+@pytest.mark.parametrize("max_days", [0, -1])
+def test_chunk_size_below_one_is_rejected_instead_of_looping_forever(max_days):
+    with pytest.raises(ValueError, match="at least 1"):
+        date_chunks(date(2026, 12, 1), date(2026, 12, 31), max_days)

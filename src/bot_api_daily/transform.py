@@ -5,6 +5,7 @@ so each rule can be tested on its own. This module knows nothing about the API's
 JSON; client.py hands it plain (period, rate) pairs.
 """
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
@@ -12,6 +13,8 @@ from decimal import Decimal, InvalidOperation
 
 from bot_api_daily.config import DATA_POINTS, LOOKBACK_DAYS, MAX_RATE, MIN_RATE, TIMEZONE
 from bot_api_daily.models import DailyRate
+
+PERIOD_SHAPE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class DataError(Exception):
@@ -44,9 +47,16 @@ def query_window(today: date) -> tuple[date, date]:
 
 
 def parse_period(value: object) -> date:
-    """Parse a 'YYYY-MM-DD' date. strptime is strict; date.fromisoformat also accepts '20261201'."""
+    """Parse exactly 'YYYY-MM-DD'.
+
+    date.fromisoformat also accepts '20261201', and strptime alone accepts '2026-1-5',
+    so the shape is checked first and strptime then rejects impossible dates.
+    """
+    text = str(value)
+    if not PERIOD_SHAPE.fullmatch(text):
+        raise DataError(f"Bad period {value!r}: expected YYYY-MM-DD")
     try:
-        return datetime.strptime(str(value), "%Y-%m-%d").date()
+        return datetime.strptime(text, "%Y-%m-%d").date()
     except ValueError as e:
         raise DataError(f"Bad period {value!r}: expected YYYY-MM-DD") from e
 

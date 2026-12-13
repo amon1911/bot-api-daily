@@ -67,7 +67,9 @@ def test_period_parses_iso_date():
     assert parse_period("2026-12-01") == date(2026, 12, 1)
 
 
-@pytest.mark.parametrize("bad", ["01/12/2026", "20261201", "2026-12-32", "", None])
+@pytest.mark.parametrize(
+    "bad", ["01/12/2026", "20261201", "2026-12-32", "2026-1-5", " 2026-12-01", "", None]
+)
 def test_bad_period_is_rejected(bad):
     with pytest.raises(DataError, match="expected YYYY-MM-DD"):
         parse_period(bad)

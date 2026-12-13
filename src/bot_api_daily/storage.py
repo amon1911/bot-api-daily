@@ -16,7 +16,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS usd_thb_daily (
     period       TEXT PRIMARY KEY,                       -- 'YYYY-MM-DD', Bangkok business day
     thb_per_usd  REAL NOT NULL CHECK (thb_per_usd > 0),  -- THB per 1 USD
-    fetched_at   TEXT NOT NULL                           -- UTC ISO-8601, when we fetched it
+    fetched_at   TEXT NOT NULL                           -- UTC ISO-8601 with microseconds
 );
 
 CREATE TABLE IF NOT EXISTS ingestion_log (
@@ -122,10 +122,7 @@ def _insert_rates(
     """Insert inside the caller's transaction; return how many rows were new."""
     # Dates go in as ISO strings ourselves: Python 3.12 deprecated sqlite3's built-in
     # date adapters, and ISO text sorts in date order.
-    rows = [
-        (r.period.isoformat(), float(r.thb_per_usd), fetched_at.isoformat(timespec="seconds"))
-        for r in rates
-    ]
+    rows = [(r.period.isoformat(), float(r.thb_per_usd), fetched_at.isoformat()) for r in rates]
     return conn.executemany(INSERT_RATE, rows).rowcount if rows else 0
 
 
@@ -194,7 +191,7 @@ def _insert_log(
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
         (
-            run_at.isoformat(timespec="seconds"),
+            run_at.isoformat(),
             window_start.isoformat() if window_start else None,
             window_end.isoformat() if window_end else None,
             rows_fetched,

@@ -26,9 +26,10 @@ TIMEOUT_SECONDS = 30
 MAX_ATTEMPTS = 3
 BACKOFF_SECONDS = 2  # waits 2 s, then 4 s
 
-# Worth retrying: rate limited or a temporary server problem.
-# Not worth retrying: 400 (bad request), 401/403 (bad or unapproved token).
-RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+# Worth retrying: a temporary server problem.
+# Not worth retrying: 400 (bad request), 401/403 (bad or unapproved token), and 429:
+# the quota is 200 calls per hour, so retrying seconds later only burns more of it.
+RETRYABLE_STATUS = {500, 502, 503, 504}
 
 
 class ApiError(Exception):
@@ -66,6 +67,8 @@ def fetch_rates(
 
 def date_chunks(start: date, end: date, max_days: int) -> list[tuple[date, date]]:
     """Split [start, end] into back-to-back ranges of at most `max_days` days (ends included)."""
+    if max_days < 1:
+        raise ValueError("max_days must be at least 1")  # otherwise the loop never ends
     chunks = []
     while start <= end:
         chunk_end = min(start + timedelta(days=max_days - 1), end)
@@ -81,7 +84,8 @@ def _get_json(http: httpx.Client, start: date, end: date, sleep: Callable[[float
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             response = http.get(API_URL, params=params)
-        except httpx.TransportError as e:  # timeout, DNS, connection reset
+        # RequestError: timeout, DNS, connection reset, but also a corrupt body or redirect loop.
+        except httpx.RequestError as e:
             problem = f"network error ({type(e).__name__})"
         else:
             if response.status_code == 200:
@@ -90,6 +94,8 @@ def _get_json(http: httpx.Client, start: date, end: date, sleep: Callable[[float
                 except ValueError as e:
                     raise ApiError(f"{start}..{end}: response is not JSON") from e
             problem = _describe(response)
+            if response.status_code == 429:
+                raise ApiError(f"{start}..{end}: {problem} (hourly quota used up; try next hour)")
             if response.status_code not in RETRYABLE_STATUS:
                 raise ApiError(f"{start}..{end}: {problem}")
 
