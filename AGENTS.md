@@ -29,6 +29,7 @@ Use `uv` for everything. Never `pip install`. Add dependencies with `uv add`.
 ```
 src/bot_api_daily/
   config.py     settings from env vars, file paths. No network, no disk writes.
+  models.py     DailyRate: the data shape passed from Transform to Load.
   client.py     Extract: HTTP call to the BOT API (timeout, retry). Returns raw JSON.
   transform.py  Transform: parse, validate, keep the latest N points. Pure functions, no I/O.
   storage.py    Load: SQLite schema, idempotent insert, run log.
@@ -36,7 +37,8 @@ src/bot_api_daily/
 ```
 
 One responsibility per module. `transform.py` stays pure so it is testable
-without network or disk.
+without network or disk. Steps share data only through `models.py`, never by
+importing each other.
 
 ## Data contract
 
@@ -60,7 +62,7 @@ ingestion_log (
   run_id INTEGER PRIMARY KEY AUTOINCREMENT,  run_at TEXT NOT NULL,
   window_start TEXT, window_end TEXT,
   rows_fetched INTEGER, rows_inserted INTEGER,
-  status TEXT NOT NULL,                              -- 'success' | 'failed'
+  status TEXT NOT NULL CHECK (status IN ('success', 'failed')),
   error TEXT
 )
 ```
@@ -72,7 +74,7 @@ Do not change these without asking. Record any change in `NOTES.md`.
 | # | Topic | Decision | Why |
 |---|-------|----------|-----|
 | 1 | "20 days" vs "20 data points" | Keep the latest **20 data points**; query ~45 calendar days back | No data on weekends and Thai holidays |
-| 2 | Re-runs | Insert only new `period`s (`INSERT OR IGNORE`); a re-run changes nothing | Brief says "append"; the job must be idempotent |
+| 2 | Re-runs | Insert only new `period`s with `ON CONFLICT(period) DO NOTHING`; a re-run changes nothing. Never `INSERT OR IGNORE`: it also silently drops rows that break CHECK / NOT NULL | Brief says "append"; the job must be idempotent without hiding bad data |
 | 3 | Revised values | Never overwrite; log a warning if a stored date's rate differs | Append-only, but revisions stay visible |
 | 4 | DB location | `.venv/` by default (brief), overridable by env | `.venv` is disposable; risk documented in `NOTES.md` |
 | 5 | Timezone | "Today" means `Asia/Bangkok` | The machine or CI may run in UTC |
